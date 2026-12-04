@@ -14,6 +14,20 @@ def _parse_bool(value: str | None, default: bool = True) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _parse_port(value: str | None, default: int) -> int:
+    """Parse un port numérique ou une URL de service Kubernetes (ex. tcp://10.0.0.1:8000)."""
+    if not value:
+        return default
+    raw = value.strip()
+    if raw.isdigit():
+        return int(raw)
+    if ":" in raw:
+        tail = raw.rsplit(":", 1)[-1]
+        if tail.isdigit():
+            return int(tail)
+    return default
+
+
 @dataclass(frozen=True)
 class BackendConfig:
     """Paramètres d'exécution du serveur FastAPI et connexions BDD."""
@@ -52,16 +66,16 @@ class BackendConfig:
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
             city=os.getenv("MOBILITY_CITY", "paris").strip().lower(),
             host=os.getenv("BACKEND_HOST", "0.0.0.0"),
-            port=int(os.getenv("BACKEND_PORT", "8000")),
+            port=_parse_port(os.getenv("BACKEND_PORT"), 8000),
             cors_origins=cors,
             postgres_host=os.getenv("POSTGRES_HOST", "localhost"),
-            postgres_port=int(os.getenv("POSTGRES_PORT", "5432")),
+            postgres_port=_parse_port(os.getenv("POSTGRES_PORT"), 5432),
             postgres_db=os.getenv("POSTGRES_DB", "mobility"),
             postgres_user=os.getenv("POSTGRES_USER", "mobility"),
             postgres_password=os.getenv("POSTGRES_PASSWORD", ""),
             cassandra_enabled=_parse_bool(os.getenv("CASSANDRA_ENABLED"), default=True),
             cassandra_hosts=hosts,
-            cassandra_port=int(os.getenv("CASSANDRA_PORT", "9042")),
+            cassandra_port=_parse_port(os.getenv("CASSANDRA_PORT"), 9042),
             cassandra_keyspace=os.getenv("CASSANDRA_KEYSPACE", "mobility"),
             cassandra_consistency=os.getenv("CASSANDRA_CONSISTENCY", "ONE").upper(),
         )

@@ -11,12 +11,16 @@ from backend.repository import DatabaseMobilityRepository, compute_distribution_
 
 def test_backend_config_from_env(monkeypatch):
     monkeypatch.setenv("POSTGRES_HOST", "pg-prod")
+    monkeypatch.setenv("BACKEND_PORT", "tcp://10.43.224.247:8000")
+    monkeypatch.setenv("POSTGRES_PORT", "invalid")
     monkeypatch.setenv("CASSANDRA_HOSTS", "c0,c1,c2")
     monkeypatch.setenv("CASSANDRA_ENABLED", "false")
     monkeypatch.setenv("CORS_ORIGINS", "http://localhost:8501,http://127.0.0.1:8501")
 
     cfg = BackendConfig.from_env()
     assert cfg.postgres_host == "pg-prod"
+    assert cfg.port == 8000
+    assert cfg.postgres_port == 5432
     assert cfg.cassandra_hosts == ("c0", "c1", "c2")
     assert cfg.cassandra_enabled is False
     assert len(cfg.cors_origins) == 2

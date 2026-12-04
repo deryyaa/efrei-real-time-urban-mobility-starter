@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mobility-config
+  namespace: urban-mobility
+data:
+  APP_ENV: "production"
+  LOG_LEVEL: "INFO"
+  MOBILITY_CITY: "paris"
+  WEATHER_LATITUDE: "48.8566"
+  WEATHER_LONGITUDE: "2.3522"
+  REQUEST_TIMEOUT: "20"
+  ETL_MAX_RETRIES: "3"
+  ETL_RETRY_DELAY: "2.0"
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "mobility"
+  POSTGRES_USER: "mobility"
+  CASSANDRA_ENABLED: "true"
+  CASSANDRA_HOSTS: "cassandra-0.cassandra-headless.urban-mobility.svc.cluster.local,cassandra-1.cassandra-headless.urban-mobility.svc.cluster.local,cassandra-2.cassandra-headless.urban-mobility.svc.cluster.local"
+  CASSANDRA_PORT: "9042"
+  CASSANDRA_KEYSPACE: "mobility"
+  CASSANDRA_CONSISTENCY: "QUORUM"
+  CASSANDRA_MAX_VEHICLE_ROWS: "3000"
+  API_BASE_URL: "http://backend:8000"

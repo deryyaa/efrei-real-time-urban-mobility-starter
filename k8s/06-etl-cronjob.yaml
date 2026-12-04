@@ -1,0 +1,41 @@
+# =============================================================================
+# Pipeline ETL périodique (toutes les 5 minutes)
+# Les placeholders __DOCKERHUB_USER__ et __IMAGE_TAG__ sont remplacés
+# automatiquement par le pipeline Jenkins lors du déploiement.
+# =============================================================================
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mobility-etl
+  namespace: urban-mobility
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: mobility-etl
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: etl
+              image: __DOCKERHUB_USER__/urban-mobility-etl:__IMAGE_TAG__
+              imagePullPolicy: Always
+              args: ["--once"]
+              envFrom:
+                - configMapRef:
+                    name: mobility-config
+                - secretRef:
+                    name: mobility-secrets
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "256Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "512Mi"

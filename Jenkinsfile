@@ -81,7 +81,7 @@ pipeline {
                         set -e
                         sonar-scanner \
                             -Dsonar.host.url="${SONAR_URL}" \
-                            -Dsonar.token="${SONAR_TOKEN}" \
+                            -Dsonar.login="${SONAR_TOKEN}" \
                             -Dsonar.projectVersion="${IMAGE_TAG}"
 
                         # Attente et validation stricte du Quality Gate (bloque le pipeline en cas d'échec)
@@ -187,7 +187,8 @@ pipeline {
                         scp ${SSH_OPTS} scripts/deploy_k8s.sh "${REMOTE_USER}@${DEPLOY_HOST}:~/urban-mobility-deploy/scripts/"
 
                         ssh ${SSH_OPTS} "${REMOTE_USER}@${DEPLOY_HOST}" \
-                            "chmod +x ~/urban-mobility-deploy/scripts/deploy_k8s.sh && \
+                            "sed -i 's/\r$//' ~/urban-mobility-deploy/scripts/deploy_k8s.sh && \
+                             chmod +x ~/urban-mobility-deploy/scripts/deploy_k8s.sh && \
                              DOCKERHUB_USER='${DOCKERHUB_USER}' IMAGE_TAG='${IMAGE_TAG}' \
                              ~/urban-mobility-deploy/scripts/deploy_k8s.sh"
                     '''

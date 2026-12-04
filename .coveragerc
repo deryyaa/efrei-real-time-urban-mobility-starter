@@ -1,0 +1,19 @@
+[run]
+source =
+    starter
+    data_pipeline
+    backend
+    frontend
+omit =
+    */__init__.py
+    starter/main.py
+    frontend/app.py
+
+[report]
+show_missing = True
+skip_covered = False
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:
+    def __repr__
+    \.\.\.

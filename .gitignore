@@ -4,7 +4,10 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .coverage
+coverage.xml
+test-results.xml
 htmlcov/
+.scannerwork/
 venv/
 .venv/
 

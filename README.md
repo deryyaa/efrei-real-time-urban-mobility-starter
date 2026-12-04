@@ -43,6 +43,12 @@ python -m venv .venv
 - **Résultat** : 76 tests passés, **95 % de couverture** (exigence ≥ 80 %).
 - Exclusions justifiées documentées dans [`tests/README.md`](./tests/README.md).
 
+## Images Docker Hub
+
+- Backend FastAPI : https://hub.docker.com/r/deryakeskin/urban-mobility-backend
+- Dashboard Streamlit : https://hub.docker.com/r/deryakeskin/urban-mobility-frontend
+- Pipeline ETL : https://hub.docker.com/r/deryakeskin/urban-mobility-etl
+
 ## Déploiement Kubernetes (K3s), Cassandra RF=3 & CI/CD
 
 Consultez la documentation technique dans [`docs/`](./docs/) :

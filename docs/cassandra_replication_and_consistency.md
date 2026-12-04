@@ -47,6 +47,65 @@ chmod +x k8s/cassandra-tests/run_consistency_tests.sh
 | **4. 2 nœuds indisponibles** | 1/3 `UN` (`cassandra-0` seul) | Écriture OK / Lecture OK | **ÉCHEC (`Unavailable`)** | **ÉCHEC (`Unavailable`)** | Seul `ONE` reste disponible ; le quorum (2) n'est plus atteint. |
 | **5. Comparaison cohérence** | 3/3 `UN` (`W=ONE/R=ONE`, `W=QUORUM/R=QUORUM`, `W=ALL/R=ONE`) | Cohérence éventuelle ($1+1 \le 3$) | Cohérence forte ($2+2 > 3$) | Cohérence forte ($3+1 > 3$) | Dès que $R + W > RF$, toute lecture intercepte au moins un réplica contenant la dernière écriture confirmée. |
 
-## 5. Journal d'exécution des scénarios
+## 5. Journal d'exécution réel des 5 scénarios (cluster K3s — 3 nœuds, RF = 3)
 
-Les sorties détaillées de l'exécution du script `k8s/cassandra-tests/run_consistency_tests.sh` (`nodetool status`, `nodetool getendpoints`, résultats `ONE`/`QUORUM`/`ALL` par scénario et convergence après `nodetool repair`) sont consignées lors de la campagne de validation sur le cluster Kubernetes.
+Exécution réalisée le 4 décembre 2026 via `./k8s/cassandra-tests/run_consistency_tests.sh`.
+
+### Topologie et vérification RF = 3
+
+```text
+Datacenter: datacenter1
+--  Address     Load      Tokens  Owns (effective)  Host ID                               Rack
+UN  10.42.0.29  1.09 MiB  16      100.0%            12738631-7a70-4c41-9f48-fcadc8cfffa7  rack1
+UN  10.42.0.27  1.14 MiB  16      100.0%            500f59fe-d810-4e12-96e2-d68b366e8dfc  rack1
+UN  10.42.0.28  1.11 MiB  16      100.0%            9c70eeab-a1ba-46f5-b6a6-23b1d7439244  rack1
+
+CREATE KEYSPACE mobility WITH replication = {'class': 'NetworkTopologyStrategy', 'datacenter1': '3'} AND durable_writes = true;
+
+# nodetool getendpoints mobility consistency_test_events efrei-rf3-test
+10.42.0.27
+10.42.0.29
+10.42.0.28
+```
+
+### Scénario 1 — Cluster sain (3/3 `UN`)
+- `INSERT` & `SELECT` en `ONE`, `QUORUM` et `ALL` : **tous réussis (code 0)**, 3 lignes lues (`write_ONE_3nodes`, `write_QUORUM_3nodes`, `write_ALL_3nodes`).
+
+### Scénario 2 — 1 nœud indisponible (`cassandra-2` arrêté : 2 `UN`, 1 `DN`)
+```text
+DN  10.42.0.29  1.09 MiB  16      100.0%  ...
+UN  10.42.0.27  2.04 MiB  16      100.0%  ...
+UN  10.42.0.28  1.11 MiB  16      100.0%  ...
+```
+- `ONE` : **SUCCÈS** (`write_ONE_2nodes` écrite et lue).
+- `QUORUM` : **SUCCÈS** (`write_QUORUM_2nodes` écrite et lue grâce aux 2 réplicas vivants).
+- `ALL` : **ÉCHEC ATTENDU** sur écriture et lecture :
+  ```text
+  Unavailable('Error from server: code=1000 [Unavailable exception] message="Cannot achieve consistency level ALL" info={\'consistency\': \'ALL\', \'required_replicas\': 3, \'alive_replicas\': 2}')
+  ```
+
+### Scénario 3 — Retour de `cassandra-2` et convergence
+- Réintégration du pod (`3/3 UN`) puis `nodetool repair mobility` terminé avec succès en **7 secondes** (`Repair completed successfully`).
+- Lecture directe depuis `cassandra-2` en `CONSISTENCY ONE` : les **5 lignes** sont présentes, y compris `write_ONE_2nodes` et `write_QUORUM_2nodes` écrites pendant l'indisponibilité du nœud ➔ **convergence confirmée**.
+
+### Scénario 4 — 2 nœuds indisponibles (1 `UN`, 2 `DN`)
+```text
+DN  10.42.0.46  2.18 MiB  16      100.0%  ...
+UN  10.42.0.27  2.52 MiB  16      100.0%  ...
+DN  10.42.0.28  2.47 MiB  16      100.0%  ...
+```
+- `ONE` : **SUCCÈS** (`write_ONE_1node` écrite et lue).
+- `QUORUM` : **ÉCHEC ATTENDU** :
+  ```text
+  Unavailable('Error from server: code=1000 [Unavailable exception] message="Cannot achieve consistency level QUORUM" info={\'consistency\': \'QUORUM\', \'required_replicas\': 2, \'alive_replicas\': 1}')
+  ```
+- `ALL` : **ÉCHEC ATTENDU** :
+  ```text
+  Unavailable('Error from server: code=1000 [Unavailable exception] message="Cannot achieve consistency level ALL" info={\'consistency\': \'ALL\', \'required_replicas\': 3, \'alive_replicas\': 1}')
+  ```
+- Restauration du StatefulSet à 3 réplicas : retour `3/3 UN` vérifié.
+
+### Scénario 5 — Comparaison de cohérence (`3/3 UN`)
+- `W=ONE` → `R=ONE` : `val_1` (cohérence éventuelle : $1 + 1 \le 3$).
+- `W=QUORUM` → `R=QUORUM` : `val_2_strong_quorum` (cohérence forte : $2 + 2 = 4 > 3$).
+- `W=ALL` → `R=ONE` : `val_3_all_replicas` (cohérence forte : $3 + 1 = 4 > 3$).

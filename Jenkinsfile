@@ -13,10 +13,10 @@ pipeline {
 
     parameters {
         string(name: 'GIT_BRANCH', defaultValue: 'dev', description: 'Branche Git à construire')
-        string(name: 'DOCKERHUB_USER', defaultValue: 'deryyaa', description: 'Identifiant Docker Hub')
+        string(name: 'DOCKERHUB_USER', defaultValue: 'deryakeskin', description: 'Identifiant Docker Hub')
         string(name: 'SONAR_URL', defaultValue: 'http://sonarqube:9000', description: 'URL du serveur SonarQube')
-        string(name: 'DEPLOY_HOST', defaultValue: '', description: 'Adresse IP ou hostname de la VM Linux K3s (laisser vide pour sauter le déploiement distant)')
-        string(name: 'DEPLOY_USER', defaultValue: 'ubuntu', description: 'Utilisateur SSH sur la VM Linux K3s')
+        string(name: 'DEPLOY_HOST', defaultValue: '172.28.8.253', description: 'Adresse IP ou hostname de la VM Linux K3s (laisser vide pour sauter le déploiement distant)')
+        string(name: 'DEPLOY_USER', defaultValue: 'kdery', description: 'Utilisateur SSH sur la VM Linux K3s')
         booleanParam(name: 'SKIP_DEPLOY', defaultValue: false, description: 'Ignorer les étapes de déploiement et vérification K8s')
     }
 
@@ -179,7 +179,12 @@ pipeline {
                     sh '''
                         set -e
                         REMOTE_USER="${DEPLOY_USER:-$SSH_USER_CRED}"
-                        SSH_OPTS="-i ${SSH_KEY_FILE} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+                        KEY_CLEAN="/tmp/jenkins_deploy_key_$$"
+                        trap 'rm -f "${KEY_CLEAN}"' EXIT
+                        tr -d '\r' < "${SSH_KEY_FILE}" > "${KEY_CLEAN}"
+                        printf '\n' >> "${KEY_CLEAN}"
+                        chmod 600 "${KEY_CLEAN}"
+                        SSH_OPTS="-i ${KEY_CLEAN} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
 
                         ssh ${SSH_OPTS} "${REMOTE_USER}@${DEPLOY_HOST}" "mkdir -p ~/urban-mobility-deploy/k8s ~/urban-mobility-deploy/monitoring/grafana/dashboards ~/urban-mobility-deploy/scripts"
                         scp ${SSH_OPTS} -r k8s/* "${REMOTE_USER}@${DEPLOY_HOST}:~/urban-mobility-deploy/k8s/"
@@ -209,7 +214,12 @@ pipeline {
                     sh '''
                         set -e
                         REMOTE_USER="${DEPLOY_USER:-$SSH_USER_CRED}"
-                        SSH_OPTS="-i ${SSH_KEY_FILE} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+                        KEY_CLEAN="/tmp/jenkins_verify_key_$$"
+                        trap 'rm -f "${KEY_CLEAN}"' EXIT
+                        tr -d '\r' < "${SSH_KEY_FILE}" > "${KEY_CLEAN}"
+                        printf '\n' >> "${KEY_CLEAN}"
+                        chmod 600 "${KEY_CLEAN}"
+                        SSH_OPTS="-i ${KEY_CLEAN} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
 
                         ssh ${SSH_OPTS} "${REMOTE_USER}@${DEPLOY_HOST}" '
                             set -e

@@ -87,9 +87,9 @@ spec:
             - name: CASSANDRA_SEEDS
               value: "cassandra-0.cassandra-headless.urban-mobility.svc.cluster.local"
             - name: MAX_HEAP_SIZE
-              value: "512M"
+              value: "384M"
             - name: HEAP_NEWSIZE
-              value: "128M"
+              value: "96M"
             - name: POD_IP
               valueFrom:
                 fieldRef:
@@ -106,29 +106,26 @@ spec:
             - name: cassandra-data
               mountPath: /var/lib/cassandra
           readinessProbe:
-            exec:
-              command:
-                - /bin/bash
-                - -c
-                - "nodetool status | grep -E \"^UN\\s+${POD_IP}\""
+            tcpSocket:
+              port: 9042
             initialDelaySeconds: 45
             periodSeconds: 15
-            timeoutSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 6
           livenessProbe:
             tcpSocket:
               port: 9042
             initialDelaySeconds: 120
             periodSeconds: 20
-            timeoutSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 5
           resources:
             requests:
-              cpu: "250m"
-              memory: "768Mi"
+              cpu: "150m"
+              memory: "450Mi"
             limits:
-              cpu: "1000m"
-              memory: "1280Mi"
+              cpu: "600m"
+              memory: "800Mi"
   volumeClaimTemplates:
     - metadata:
         name: cassandra-data

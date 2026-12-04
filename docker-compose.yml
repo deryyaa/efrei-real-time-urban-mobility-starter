@@ -1,0 +1,134 @@
+# =============================================================================
+# Stack applicative locale (développement & validation bout-en-bout)
+# Prérequis : copier .env.example vers .env et renseigner POSTGRES_PASSWORD
+# Lancement : docker compose up --build -d
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mobility-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mobility}
+      POSTGRES_USER: ${POSTGRES_USER:-mobility}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mobility} -d ${POSTGRES_DB:-mobility}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cassandra:
+    image: cassandra:4.1
+    container_name: mobility-cassandra-dev
+    restart: unless-stopped
+    environment:
+      CASSANDRA_CLUSTER_NAME: MobilityDevCluster
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra_dev_data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'SELECT release_version FROM system.local'"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 45s
+
+  cassandra-init:
+    image: cassandra:4.1
+    container_name: mobility-cassandra-init
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    volumes:
+      - ./database/cassandra/init_dev.cql:/init_dev.cql:ro
+    entrypoint: ["cqlsh", "cassandra", "9042", "-f", "/init_dev.cql"]
+    restart: "no"
+
+  etl:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.etl
+    image: ${DOCKERHUB_USERNAME:-local}/urban-mobility-etl:${IMAGE_TAG:-dev}
+    container_name: mobility-etl
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cassandra-init:
+        condition: service_completed_successfully
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MOBILITY_CITY: ${MOBILITY_CITY:-paris}
+      WEATHER_LATITUDE: ${WEATHER_LATITUDE:-48.8566}
+      WEATHER_LONGITUDE: ${WEATHER_LONGITUDE:-2.3522}
+      ETL_INTERVAL_SECONDS: ${ETL_INTERVAL_SECONDS:-300}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-mobility}
+      POSTGRES_USER: ${POSTGRES_USER:-mobility}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
+      CASSANDRA_ENABLED: "true"
+      CASSANDRA_HOSTS: cassandra
+      CASSANDRA_PORT: 9042
+      CASSANDRA_KEYSPACE: ${CASSANDRA_KEYSPACE:-mobility}
+      CASSANDRA_CONSISTENCY: ONE
+    command: ["--loop", "--interval", "${ETL_INTERVAL_SECONDS:-300}"]
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    image: ${DOCKERHUB_USERNAME:-local}/urban-mobility-backend:${IMAGE_TAG:-dev}
+    container_name: mobility-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cassandra-init:
+        condition: service_completed_successfully
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MOBILITY_CITY: ${MOBILITY_CITY:-paris}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-mobility}
+      POSTGRES_USER: ${POSTGRES_USER:-mobility}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
+      CASSANDRA_ENABLED: "true"
+      CASSANDRA_HOSTS: cassandra
+      CASSANDRA_PORT: 9042
+      CASSANDRA_KEYSPACE: ${CASSANDRA_KEYSPACE:-mobility}
+      CASSANDRA_CONSISTENCY: ONE
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    image: ${DOCKERHUB_USERNAME:-local}/urban-mobility-frontend:${IMAGE_TAG:-dev}
+    container_name: mobility-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      API_BASE_URL: http://backend:8000
+    ports:
+      - "8501:8501"
+
+volumes:
+  postgres_data:
+  cassandra_dev_data:

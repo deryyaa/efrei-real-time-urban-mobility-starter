@@ -1,0 +1,40 @@
+# Git & VCS
+.git
+.gitignore
+
+# Environnements virtuels & caches Python
+.venv
+venv
+__pycache__
+*.py[cod]
+*.egg-info
+.pytest_cache
+.coverage
+coverage.xml
+test-results.xml
+htmlcov
+.scannerwork
+
+# Secrets & fichiers locaux (NE JAMAIS intégrer dans une image Docker)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+
+# IDE & OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Documentation et manifests non requis au runtime des images applicatives
+docs
+k8s
+monitoring
+tests
+docker-compose*.yml
+Jenkinsfile
+sonar-project.properties
+README.md
